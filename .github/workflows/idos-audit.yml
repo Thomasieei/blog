@@ -1,0 +1,50 @@
+name: Recover public iDos Idle RPG registry
+on:
+  push:
+    branches: [idos-assets-audit]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Fetch published package without running its code
+        run: |
+          mkdir -p audit
+          cd audit
+          npm view @idosgames/mcp@0.1.59 version license dist --json > npm-metadata.json
+          npm pack @idosgames/mcp@0.1.59 --ignore-scripts
+          tar -tzf *.tgz > package-files.txt
+          tar -xzf *.tgz
+      - name: Inventory Idle RPG module and graphics
+        run: |
+          python - <<'PY'
+          import json, pathlib, re, hashlib, shutil
+          root=pathlib.Path('audit'); reg=root/'package/registry'; out=root/'idle-rpg-review'; out.mkdir()
+          shutil.copy(root/'npm-metadata.json',out); shutil.copy(root/'package-files.txt',out)
+          for p in (root/'package').glob('LICENSE*'): shutil.copy(p,out)
+          for name in ['index.json','host.json','modules/idle-rpg.json']:
+              p=reg/name
+              if p.is_file(): shutil.copy(p,out/p.name)
+          report={'registry_exists':reg.exists(),'registry_files':len(list(reg.rglob('*'))),'module_files':[],'asset_references':[]}
+          p=reg/'modules/idle-rpg.json'
+          if p.is_file():
+              d=json.loads(p.read_text()); report['meta']=d.get('meta'); report['dependencies']=d.get('dependencies')
+              for f in d.get('files',[]):
+                  path=f.get('path',''); content=f.get('content','')
+                  report['module_files'].append({'path':path,'length':len(content),'sha256':hashlib.sha256(content.encode()).hexdigest()})
+                  for url in re.findall(r'https?://[^\s"\x27<>()\\]+',content):
+                      if re.search(r'\.(png|jpe?g|webp|svg|atlas|skel|mp3|wav|ogg)(\?|$)',url,re.I): report['asset_references'].append({'source':path,'url':url})
+          report['bundled_media']=[str(x.relative_to(root/'package')) for x in (root/'package').rglob('*') if x.is_file() and x.suffix.lower() in {'.png','.jpg','.webp','.svg','.atlas','.skel','.mp3','.wav','.ogg'}]
+          (out/'inventory.json').write_text(json.dumps(report,indent=2,ensure_ascii=False))
+          print(json.dumps(report,ensure_ascii=False)[:18000])
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: iDos-Idle-RPG-public-registry-audit
+          path: audit/idle-rpg-review/
+          if-no-files-found: error
