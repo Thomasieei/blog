@@ -1,0 +1,37 @@
+name: Recover iDos public character and graphics packages
+on:
+  push:
+    branches: [idos-assets-audit]
+    paths: ['.github/workflows/idos-art.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          mkdir -p packages
+          cd packages
+          for pkg in characters@0.3.0 gfx@0.1.1 module-sdk@0.13.5 react@0.7.5 core@0.26.11; do
+            npm view "@idosgames/$pkg" version license dist --json > "${pkg}.metadata.json" || continue
+            npm pack "@idosgames/$pkg" --ignore-scripts || continue
+          done
+          python - <<'PY'
+          import tarfile,pathlib,json,collections
+          report={}
+          for p in pathlib.Path('.').glob('*.tgz'):
+              with tarfile.open(p) as t:
+                  files=[m.name for m in t.getmembers() if m.isfile()]
+                  report[p.name]={'count':len(files),'extensions':dict(collections.Counter(pathlib.Path(f).suffix for f in files)),'media':[f for f in files if pathlib.Path(f).suffix.lower() in {'.png','.jpg','.webp','.svg','.atlas','.skel','.mp3','.wav','.ogg'}],'licenses':[f for f in files if 'license' in f.lower() or 'notice' in f.lower()]}
+          pathlib.Path('inventory.json').write_text(json.dumps(report,indent=2))
+          print(json.dumps(report)[:18000])
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: iDos-public-graphics-packages
+          path: packages/
+          if-no-files-found: error
