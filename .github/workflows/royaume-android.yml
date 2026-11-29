@@ -1,13 +1,13 @@
-name: Royaume du Cristal Android V1
+name: Royaume du Cristal Android V2
 on:
   push:
-    branches: [royaume-cristal-v1]
+    branches: [royaume-cristal-v2]
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   apk:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -34,11 +34,11 @@ jobs:
           packages: "platform-tools platforms;android-35 build-tools;35.0.0"
           log-accepted-android-sdk-licenses: false
       - run: gradle -p android assembleDebug
-      - run: cp android/app/build/outputs/apk/debug/app-debug.apk Royaume-du-Cristal-V1.apk
+      - run: cp android/app/build/outputs/apk/debug/app-debug.apk Royaume-du-Cristal-V2.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: Royaume-du-Cristal-V1
-          path: Royaume-du-Cristal-V1.apk
+          name: Royaume-du-Cristal-V2
+          path: Royaume-du-Cristal-V2.apk
           if-no-files-found: error
       - run: npx playwright install chromium --with-deps
       - run: |
