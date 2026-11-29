@@ -1,0 +1,27 @@
+name: Download free painted RPG art
+on:
+  push:
+    branches: [idos-assets-audit]
+    paths: ['.github/workflows/painted-icons.yml']
+permissions:
+  contents: read
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          mkdir -p art
+          curl -fL --retry 2 --max-time 60 'https://opengameart.org/sites/default/files/fantasy_rpg_icons.zip' -o art/drummyfish.zip || true
+          curl -fL --retry 2 --max-time 60 'https://annomotion.studio/packs/fantasy-rpg-item-icons/download' -o art/annomotion.zip || true
+          python - <<'PY'
+          import zipfile,pathlib
+          for p in pathlib.Path('art').glob('*.zip'):
+              if not zipfile.is_zipfile(p): p.unlink();continue
+              print(p.name)
+              with zipfile.ZipFile(p) as z: print('\n'.join(z.namelist()[:300]))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: painted-rpg-icons-cc0
+          path: art/
+          if-no-files-found: error
