@@ -1,4 +1,2 @@
-# Cristal Heroes V1 alpha
-Idle RPG Android en portrait. Moteur adapté de Deskbound Heroes (Gustavo, MIT), commit ee37f19db4a46a6d2c097ed7667531e645a298d5. Voir LICENSE. Pas de fichiers propriétaires Legend of Mushroom.
-Build : npm install, npm run build, gradle -p android assembleDebug (JDK17, SDK35, Gradle8.9). Les assets MIT d'origine sont récupérés par le script de build depuis la révision épinglée.
-V1 : combat, cristal, équipement, raretés, boss, héros, progression hors ligne. Pas de multijoueur ni d'équipement visible sur le personnage.
+# Royaume du Cristal — V1
+Adaptation autonome du modèle Idle RPG iDos Games 0.4.4 (registre public @idosgames/mcp 0.1.59), moteur de combat, rendu Phaser, personnages squelettiques et arrière-plans d'origine. Licence MIT iDos Games, incluse avec les sources récupérées au build. UI et économie locales nouvelles. Aucun asset propriétaire Legend of Mushroom. Pas de compte, paiement ou réseau en jeu. Build GitHub Actions : npm install, node prepare.mjs, npm run build, gradle -p android assembleDebug. La version APK debug est destinée aux essais personnels. V1 : combat, boss, compétences, améliorations, tirage et équipement visible, trois classes et sauvegarde locale. Pas de multijoueur, guildes ou montures.

@@ -1,0 +1,52 @@
+name: Royaume du Cristal Android V1
+on:
+  push:
+    branches: [royaume-cristal-v1]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - run: |
+          mkdir -p vendor
+          cd vendor
+          npm pack @idosgames/mcp@0.1.59 --ignore-scripts
+          tar -xzf *.tgz
+      - run: node prepare.mjs
+      - run: npm install --no-audit --no-fund
+      - run: npm test
+      - run: npm run build
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools platforms;android-35 build-tools;35.0.0"
+          log-accepted-android-sdk-licenses: false
+      - run: gradle -p android assembleDebug
+      - run: cp android/app/build/outputs/apk/debug/app-debug.apk Royaume-du-Cristal-V1.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Royaume-du-Cristal-V1
+          path: Royaume-du-Cristal-V1.apk
+          if-no-files-found: error
+      - run: npx playwright install chromium --with-deps
+      - run: |
+          python -m http.server 8123 --directory android/app/src/main/assets &
+          node smoke.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Royaume-du-Cristal-previews
+          path: preview-*.png
+          if-no-files-found: ignore
