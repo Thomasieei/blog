@@ -1,0 +1,3 @@
+[submodule "vioska/assets/twemoji-full"]
+	path = vioska/assets/twemoji-full
+	url = https://github.com/twitter/twemoji.git
