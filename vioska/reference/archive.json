@@ -1,0 +1,47 @@
+{
+  "name": "Vioska",
+  "version": "1.9.3",
+  "version_code": 40,
+  "package_name": "com.klementewiczdevelopment.vioska",
+  "archive": "Vioska_1.9.3_APKPure.xapk",
+  "archive_bytes": 444872979,
+  "sha256": "b49bfdb43e6e9178af370439af3682e62f836ce82fdd4368d23f95b961005343",
+  "archive_included": false,
+  "entries": [
+    {
+      "path": "com.klementewiczdevelopment.vioska.apk",
+      "bytes": 15403323
+    },
+    {
+      "path": "UnityDataAssetPack.apk",
+      "bytes": 381150026
+    },
+    {
+      "path": "config.arm64_v8a.apk",
+      "bytes": 48316599
+    },
+    {
+      "path": "manifest.json",
+      "bytes": 2411
+    }
+  ],
+  "unity_resources": [
+    {
+      "apk": "UnityDataAssetPack.apk",
+      "path": "assets/bin/Data/datapack.unity3d",
+      "bytes": 374137792
+    },
+    {
+      "apk": "UnityDataAssetPack.apk",
+      "path": "assets/bin/Data/resources.resource",
+      "bytes": 6988928
+    },
+    {
+      "apk": "com.klementewiczdevelopment.vioska.apk",
+      "path": "assets/bin/Data/data.unity3d",
+      "bytes": 5127264
+    }
+  ],
+  "models_license": "unknown",
+  "redistribution_of_original_models_verified": false
+}
