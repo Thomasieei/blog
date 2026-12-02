@@ -1,3 +1,6 @@
 [submodule "vioska/assets/twemoji-full"]
 	path = vioska/assets/twemoji-full
 	url = https://github.com/twitter/twemoji.git
+[submodule "vioska/assets/premium/medieval-village-kit"]
+	path = vioska/assets/premium/medieval-village-kit
+	url = https://github.com/danielgruginski/MedievalVillageKit.git
