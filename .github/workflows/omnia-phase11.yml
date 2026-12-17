@@ -1,0 +1,62 @@
+name: OMNIA phase 11
+on:
+  push:
+    branches: [omnia-capability-lab]
+    paths: ['.github/workflows/omnia-phase11.yml']
+permissions:
+  contents: read
+jobs:
+  memory:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          mkdir -p out
+          PYTHONPATH=omnia python - <<'PY'
+          from core import Memory
+          from durable import snapshot,restore
+          from pathlib import Path
+          m=Memory("live.db")
+          m.put("mission",{"status":"done","result":42})
+          h=snapshot("live.db","out/state.db")
+          restore("out/state.db","restored.db",h)
+          assert Memory("restored.db").get("mission")=={"status":"done","result":42}
+          try: restore("out/state.db","bad.db","0"*64)
+          except ValueError: pass
+          else: raise AssertionError("corruption accepted")
+          Path("out/sha256.txt").write_text(h)
+          print("DURABLE_MEMORY_OK")
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: durable-memory-test
+          path: out/
+  model:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          git clone --depth 1 https://github.com/ggml-org/llama.cpp /tmp/llama
+          cmake -S /tmp/llama -B /tmp/llama/build -DLLAMA_CURL=OFF
+          cmake --build /tmp/llama/build --target llama-completion -j4
+          mkdir -p out
+          curl -fL --retry 3 https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q4_k_m.gguf -o /tmp/model.gguf
+          sha256sum /tmp/model.gguf > out/model.sha256
+          python - <<'PY'
+          import subprocess,time,json
+          cases=[("math","What is 17 + 25? Answer with the number only.","42"),("fr","Quelle est la capitale de la France ? Réponds en un mot.","paris"),("code","In Python, what is len([1,2,3])? Answer only with the number.","3")]
+          results=[]
+          for name,prompt,expected in cases:
+              start=time.monotonic()
+              p=subprocess.run(["/tmp/llama/build/bin/llama-completion","-m","/tmp/model.gguf","-p", "<|im_start|>system\nYou are a helpful assistant.<|im_end|>\n<|im_start|>user\n"+prompt+"<|im_end|>\n<|im_start|>assistant\n","-n","32","-c","1024","--temp","0","--no-display-prompt"],capture_output=True,text=True,timeout=180,check=True)
+              results.append(dict(name=name,output=p.stdout,expected=expected,seconds=time.monotonic()-start,match=p.stdout.strip().lower().rstrip(".")==expected))
+              open("out/"+name+".log","w").write(p.stderr)
+          open("out/results.json","w").write(json.dumps(results,ensure_ascii=False,indent=2))
+          print(json.dumps(results,ensure_ascii=False))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: qwen-benchmark
+          path: out/
