@@ -1,4 +1,4 @@
-name: OMNIA phase 8
+name: OMNIA phase 8 corrected
 on:
   push:
     branches: [omnia-capability-lab]
