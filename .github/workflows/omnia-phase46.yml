@@ -1,0 +1,68 @@
+name: OMNIA phase 46
+on:
+  push:
+    branches: [omnia-capability-lab]
+    paths: ['.github/workflows/omnia-phase46.yml']
+permissions:
+  contents: read
+jobs:
+  cinematic:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y blender ffmpeg
+          mkdir out
+          time blender -b --python-exit-code 1 --python omnia/cinematic46.py -- out
+          test "$(find out -name 'frame_*.png' | wc -l)" -eq 96
+          ffmpeg -y -framerate 24 -i out/frame_%04d.png -c:v libx264 -pix_fmt yuv420p out/silent.mp4
+          ffmpeg -v error -xerror -i out/silent.mp4 -f null -
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cinematic-source
+          path: |
+            out/observatory.blend
+            out/silent.mp4
+            out/frame_0001.png
+            out/frame_0048.png
+            out/frame_0096.png
+  narration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - run: |
+          python -m venv /tmp/tts
+          source /tmp/tts/bin/activate
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install pocket-tts
+          mkdir out
+          time pocket-tts generate --language french --voice estelle --text "Au cœur du silence, une lumière prend vie." --output-path out/narration.wav
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cinematic-voice
+          path: out/
+  assembly:
+    needs: [cinematic,narration]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: cinematic-source
+          path: out
+      - uses: actions/download-artifact@v4
+        with:
+          name: cinematic-voice
+          path: out
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y ffmpeg
+          ffmpeg -y -i out/silent.mp4 -i out/narration.wav -vf tpad=stop_mode=clone:stop_duration=10 -af apad -t "$(python -c 'import wave; w=wave.open("out/narration.wav"); print(max(4,w.getnframes()/w.getframerate()))')" -c:v libx264 -pix_fmt yuv420p -c:a aac out/final.mp4
+          ffmpeg -v error -xerror -i out/final.mp4 -f null -
+          ffprobe -v error -show_streams -show_format -of json out/final.mp4 > out/probe.json
+          sha256sum out/final.mp4 out/observatory.blend out/narration.wav > out/sha256.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cinematic-final
+          path: out/
