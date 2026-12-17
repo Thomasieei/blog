@@ -9,16 +9,20 @@ class ToolAgent:
         self.max_steps=max_steps
         self.repeatable_tools=frozenset(repeatable_tools)
         if not self.repeatable_tools <= self.tools.keys(): raise ValueError('unknown repeatable tool')
-    def run(self,mission,goal):
+    def run(self,mission,goal,required_tools=()):
+        required=set(required_tools)
+        if not required <= self.tools.keys(): raise ValueError('unknown required tool')
         history=self.memory.get(mission) or []
-        if history and history[-1].get("kind")=="final":
+        if history and history[-1].get("kind")=="final" and required <= {x.get("name") for x in history if x.get("kind")=="tool"}:
             return history[-1]["answer"]
         for _ in range(self.max_steps):
-            raw=self.model(json.dumps({"goal":goal,"tools":list(self.tools),"history":history,"instruction":"Return JSON with tool and args, or final."},ensure_ascii=False))
+            raw=self.model(json.dumps({"goal":goal,"tools":list(self.tools),"history":history,"remaining_tools":sorted(required-{x.get("name") for x in history if x.get("kind")=="tool"}),"instruction":"Return JSON with tool and args, or final."},ensure_ascii=False))
             try:
                 action=json.loads(raw)
                 if not isinstance(action,dict): raise ValueError("object required")
                 if "final" in action:
+                    missing=required-{x.get("name") for x in history if x.get("kind")=="tool"}
+                    if missing: raise ValueError("Mission incomplete; remaining tools: "+", ".join(sorted(missing)))
                     answer=str(action["final"])
                     history.append({"kind":"final","answer":answer})
                     self.memory.put(mission,history)
