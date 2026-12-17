@@ -1,0 +1,50 @@
+name: OMNIA phase 17
+on:
+  push:
+    branches: [omnia-capability-lab]
+    paths: ['.github/workflows/omnia-phase17.yml']
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        id: engine
+        with:
+          path: /tmp/llama
+          key: omnia-llama-linux-x64-v1
+      - if: steps.engine.outputs.cache-hit != 'true'
+        run: |
+          git clone --depth 1 https://github.com/ggml-org/llama.cpp /tmp/llama
+          cmake -S /tmp/llama -B /tmp/llama/build -DLLAMA_CURL=OFF
+          cmake --build /tmp/llama/build --target llama-completion -j4
+      - run: |
+          mkdir -p out
+          git -C /tmp/llama rev-parse HEAD > out/engine.txt
+          python - <<'PY'
+          import subprocess,json,time
+          from pathlib import Path
+          cases=[("17 + 25?","42"),("Capitale de la France ?","paris"),("Python len([1,2,3])?","3"),("9 * 8?","72"),("Python 10 // 3?","3"),("Combien de jours dans une semaine ?","7")]
+          for size in ["0.5","1.5","3"]:
+              repo=f"Qwen2.5-{size}B-Instruct-GGUF"
+              url=f"https://huggingface.co/Qwen/{repo}/resolve/main/qwen2.5-{size}b-instruct-q4_k_m.gguf"
+              subprocess.run(["curl","-fL","--retry","2",url,"-o","/tmp/model.gguf"],check=True)
+              results=[]
+              for question,expected in cases:
+                  prompt="<|im_start|>system\nAnswer with only the requested word or number.<|im_end|>\n<|im_start|>user\n"+question+"<|im_end|>\n<|im_start|>assistant\n"
+                  start=time.monotonic()
+                  p=subprocess.run(["/tmp/llama/build/bin/llama-completion","-m","/tmp/model.gguf","-p",prompt,"-n","24","-c","1024","--temp","0","--no-display-prompt"],capture_output=True,text=True,check=True,timeout=180)
+                  answer=p.stdout.split("\n> EOF by user",1)[0].strip()
+                  results.append(dict(question=question,answer=answer,expected=expected,correct=answer.lower().rstrip(".")==expected,seconds=time.monotonic()-start))
+              Path("out/"+size+".json").write_text(json.dumps(results,ensure_ascii=False,indent=2))
+              print(size,json.dumps(results,ensure_ascii=False),flush=True)
+              Path("/tmp/model.gguf").unlink()
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: omnia-model-comparison
+          path: out/
