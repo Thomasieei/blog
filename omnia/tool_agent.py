@@ -24,6 +24,9 @@ class ToolAgent:
                 name=action["tool"]
                 args=action.get("args",{})
                 if name not in self.tools or not isinstance(args,dict): raise ValueError("tool not allowed or invalid arguments")
+                previous=next((x for x in reversed(history) if x.get("kind")=="tool" and x.get("name")==name and x.get("args")==args),None)
+                if previous is not None:
+                    raise ValueError("Repeated identical tool call; use the existing result or finish")
                 result=self.tools[name](**args)
                 json.dumps(result)
                 event={"kind":"tool","name":name,"args":args,"result":result}
