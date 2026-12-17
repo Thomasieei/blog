@@ -1,0 +1,36 @@
+name: OMNIA phase 55 Android native TTS
+on:
+  push:
+    branches: [omnia-capability-lab]
+    paths: ['.github/workflows/omnia-phase55.yml']
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - run: |
+          set -euxo pipefail
+          git clone --depth 1 https://github.com/kyutai-labs/pocket-tts.git /tmp/pocket
+          mkdir -p out
+          git -C /tmp/pocket rev-parse HEAD > out/source-revision.txt
+          rustup update stable
+          rustup target add aarch64-linux-android
+          NDK="${ANDROID_NDK_LATEST_HOME:-${ANDROID_NDK_HOME:-}}"
+          test -d "$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          export PATH="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin:$PATH"
+          export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=aarch64-linux-android24-clang
+          export CC_aarch64_linux_android=aarch64-linux-android24-clang
+          export CXX_aarch64_linux_android=aarch64-linux-android24-clang++
+          export AR_aarch64_linux_android=llvm-ar
+          cargo build --manifest-path /tmp/pocket/rust/Cargo.toml --locked --release --target aarch64-linux-android 2>&1 | tee out/build.log
+          cp /tmp/pocket/rust/target/aarch64-linux-android/release/pocket-tts out/
+          llvm-readelf -h -l -d out/pocket-tts > out/elf.txt
+          grep -q AArch64 out/elf.txt
+          sha256sum out/pocket-tts > out/sha256.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pocket-android-arm64
+          path: out/
