@@ -1,0 +1,63 @@
+name: OMNIA phase 23
+on:
+  push:
+    branches: [omnia-capability-lab]
+    paths: ['.github/workflows/omnia-phase23.yml']
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        id: engine
+        with:
+          path: /tmp/llama
+          key: omnia-llama-linux-x64-v1
+      - if: steps.engine.outputs.cache-hit != 'true'
+        run: |
+          git clone --depth 1 https://github.com/ggml-org/llama.cpp /tmp/llama
+          cmake -S /tmp/llama -B /tmp/llama/build -DLLAMA_CURL=OFF
+          cmake --build /tmp/llama/build --target llama-completion -j4
+      - run: |
+          mkdir -p out
+          curl -fL --retry 2 https://huggingface.co/Qwen/Qwen2.5-3B-Instruct-GGUF/resolve/main/qwen2.5-3b-instruct-q4_k_m.gguf -o /tmp/model.gguf
+          PYTHONPATH=omnia python - <<'PY'
+          import json,subprocess,time,random
+          from pathlib import Path
+          from qwen_agent import Qwen,workspace_tools
+          from tool_agent import ToolAgent
+          rng=random.Random(23)
+          cases=[]
+          for i in range(25):
+              a,b=rng.randint(10,99),rng.randint(2,19)
+              cases.extend([(f"{a}+{b}?",str(a+b)),(f"{a}*{b}?",str(a*b)),(f"Python: {a}//{b}?",str(a//b)),(f"Python: len(list(range({b})))?",str(b))])
+          binary="/tmp/llama/build/bin/llama-completion"
+          model="/tmp/model.gguf"
+          results=[]
+          for question,expected in cases:
+              start=time.monotonic()
+              prompt="<|im_start|>system\nAnswer only with a number.<|im_end|>\n<|im_start|>user\n"+question+"<|im_end|>\n<|im_start|>assistant\n"
+              p=subprocess.run([binary,"-m",model,"-p",prompt,"-n","24","-c","1024","--temp","0","--no-display-prompt"],capture_output=True,text=True,check=True,timeout=90)
+              answer=p.stdout.split("\n> EOF by user",1)[0].strip()
+              results.append(dict(question=question,expected=expected,answer=answer,correct=answer==expected,seconds=time.monotonic()-start))
+              Path("out/benchmark.json").write_text(json.dumps(results,indent=2))
+          print("SCORE",sum(x["correct"] for x in results),len(results))
+          agent=ToolAgent(Qwen(binary,model),workspace_tools("out/work"),"out/mission.db",8)
+          try:
+              answer=agent.run("multi","Call double with value 21, write its result as text to result.txt, read that file, then return its content as final.")
+              history=agent.memory.get("multi")
+              assert answer.strip()=="42"
+              assert {"double","write","read"} <= {x.get("name") for x in history}
+              assert Path("out/work/result.txt").read_text()=="42"
+              print("MULTI_TOOL_OK")
+          finally:
+              Path("out/history.json").write_text(json.dumps(agent.memory.get("multi"),indent=2))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phase23-evidence
+          path: out/
