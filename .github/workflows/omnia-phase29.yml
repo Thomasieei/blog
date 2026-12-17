@@ -1,0 +1,40 @@
+name: OMNIA phase 29
+on:
+  push:
+    branches: [omnia-capability-lab]
+    paths: ['.github/workflows/omnia-phase29.yml']
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y blender
+          blender -b --python-exit-code 1 --python omnia/render_scene.py -- out
+          test -s out/scene.blend
+          python -c "import struct; p=open('out/scene.png','rb').read(24); assert p[:8]==bytes.fromhex('89504e470d0a1a0a'); assert struct.unpack('>II',p[16:24])==(640,480)"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: scene
+          path: out/
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          pip install playwright
+          playwright install --with-deps chromium
+          PYTHONPATH=omnia python - <<'PY'
+          from production_tools import production_tools
+          from pathlib import Path
+          import tempfile
+          with tempfile.TemporaryDirectory() as d:
+              Path(d,"test.html").write_text("<title>OMNIA</title><script>document.title='OMNIA 42'</script>")
+              assert production_tools(d)["browser_title"]("test.html")=={"title":"OMNIA 42"}
+              print("BROWSER_ADAPTER_OK")
+          PY
