@@ -16,7 +16,7 @@ class Qwen:
         self.binary=str(binary)
         self.model=str(model)
     def __call__(self,prompt):
-        prompt="<|im_start|>system\nReturn only JSON. Use a tool before giving a final answer. Tool double accepts value (integer).<|im_end|>\n<|im_start|>user\n"+prompt+"<|im_end|>\n<|im_start|>assistant\n"
+        prompt="<|im_start|>system\nReturn only JSON. If history already contains the required tool result, return the final answer immediately; do not repeat the tool. Otherwise call the required tool. Tool double accepts value (integer).<|im_end|>\n<|im_start|>user\n"+prompt+"<|im_end|>\n<|im_start|>assistant\n"
         p=subprocess.run([self.binary,"-m",self.model,"-p",prompt,"--grammar",GRAMMAR,"--temp","0","-n","128","-c","2048","--no-display-prompt"],capture_output=True,text=True,timeout=180,check=True)
         return p.stdout.split('\n> EOF by user',1)[0].strip()
 def workspace_tools(root):
