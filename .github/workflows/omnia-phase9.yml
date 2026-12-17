@@ -1,0 +1,62 @@
+name: OMNIA phase 9
+on:
+  push:
+    branches: [omnia-capability-lab]
+    paths: ['.github/workflows/omnia-phase9.yml']
+permissions:
+  contents: read
+jobs:
+  inference:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          git clone --depth 1 https://github.com/ggml-org/llama.cpp /tmp/llama
+          cmake -S /tmp/llama -B /tmp/llama/build -DCMAKE_BUILD_TYPE=Release -DLLAMA_CURL=OFF
+          cmake --build /tmp/llama/build -j 4 --target llama-completion
+          mkdir -p out
+          curl -fL --retry 3 https://huggingface.co/ggml-org/test-model-stories260K/resolve/main/stories260K-f32.gguf -o /tmp/model.gguf
+          /tmp/llama/build/bin/llama-completion -m /tmp/model.gguf -p "Once upon a time" -n 32 -c 256 --seed 42 --no-display-prompt > out/generated.txt 2>out/inference.log
+          test -s out/generated.txt
+          sha256sum /tmp/model.gguf > out/model.sha256
+          git -C /tmp/llama rev-parse HEAD > out/engine.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: omnia-inference
+          path: out/
+  functional:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          python -m venv /tmp/venv
+          source /tmp/venv/bin/activate
+          pip install langgraph qdrant-client playwright
+          playwright install --with-deps chromium
+          PYTHONPATH=omnia python -m unittest discover -s omnia -v
+          python - <<'PY'
+          from typing import TypedDict
+          from langgraph.graph import StateGraph, START, END
+          from qdrant_client import QdrantClient, models
+          from playwright.sync_api import sync_playwright
+          class State(TypedDict):
+              value:int
+          g=StateGraph(State)
+          g.add_node("double",lambda s:{"value":s["value"]*2})
+          g.add_edge(START,"double");g.add_edge("double",END)
+          assert g.compile().invoke({"value":21})["value"]==42
+          q=QdrantClient(":memory:")
+          q.create_collection("test",vectors_config=models.VectorParams(size=2,distance=models.Distance.COSINE))
+          q.upsert("test",[models.PointStruct(id=1,vector=[1.,0.]),models.PointStruct(id=2,vector=[0.,1.])])
+          assert q.query_points("test",query=[1.,0.],limit=1).points[0].id==1
+          with sync_playwright() as p:
+              b=p.chromium.launch();page=b.new_page()
+              page.set_content('<button onclick="this.textContent=42">go</button>')
+              page.get_by_role("button").click()
+              assert page.get_by_role("button").inner_text()=="42"
+              b.close()
+          print("GRAPH_VECTOR_BROWSER_OK")
+          PY
