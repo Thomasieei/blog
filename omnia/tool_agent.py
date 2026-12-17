@@ -1,0 +1,34 @@
+import json
+from core import Memory
+
+class ToolAgent:
+    def __init__(self,model,tools,path,max_steps=8):
+        self.model=model
+        self.tools=dict(tools)
+        self.memory=Memory(path)
+        self.max_steps=max_steps
+    def run(self,mission,goal):
+        history=self.memory.get(mission) or []
+        if history and history[-1].get("kind")=="final":
+            return history[-1]["answer"]
+        for _ in range(self.max_steps):
+            raw=self.model(json.dumps({"goal":goal,"tools":list(self.tools),"history":history,"instruction":"Return JSON with tool and args, or final."},ensure_ascii=False))
+            try:
+                action=json.loads(raw)
+                if not isinstance(action,dict): raise ValueError("object required")
+                if "final" in action:
+                    answer=str(action["final"])
+                    history.append({"kind":"final","answer":answer})
+                    self.memory.put(mission,history)
+                    return answer
+                name=action["tool"]
+                args=action.get("args",{})
+                if name not in self.tools or not isinstance(args,dict): raise ValueError("tool not allowed or invalid arguments")
+                result=self.tools[name](**args)
+                json.dumps(result)
+                event={"kind":"tool","name":name,"args":args,"result":result}
+            except Exception as e:
+                event={"kind":"error","error":str(e)}
+            history.append(event)
+            self.memory.put(mission,history)
+        raise RuntimeError("step budget exhausted")
