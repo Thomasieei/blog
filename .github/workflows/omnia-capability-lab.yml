@@ -1,0 +1,19 @@
+name: OMNIA capability lab
+on:
+  push:
+    branches: [omnia-capability-lab]
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Install and test open source tools
+        run: |
+          python -m venv /tmp/omnia
+          source /tmp/omnia/bin/activate
+          pip install langgraph qdrant-client playwright
+          python -c 'from langgraph.graph import StateGraph; from qdrant_client import QdrantClient; from playwright.sync_api import sync_playwright; print("IMPORTS_OK"); print(QdrantClient(":memory:").get_collections())'
+          playwright install chromium
+          python -c 'from playwright.sync_api import sync_playwright; p=sync_playwright().start(); b=p.chromium.launch(); page=b.new_page(); page.set_content("<h1>OMNIA</h1>"); assert page.locator("h1").inner_text()=="OMNIA"; b.close(); p.stop(); print("BROWSER_OK")'
