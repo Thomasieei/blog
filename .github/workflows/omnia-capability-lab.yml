@@ -2,6 +2,7 @@ name: OMNIA capability lab
 on:
   push:
     branches: [omnia-capability-lab]
+    paths: ['.github/workflows/omnia-capability-lab.yml']
 permissions:
   contents: read
 jobs:
