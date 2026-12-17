@@ -1,0 +1,49 @@
+name: OMNIA required tools
+on:
+  push:
+    branches: [omnia-capability-lab]
+    paths: ['.github/workflows/omnia-required-tools.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  agent:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: /tmp/llama
+          key: omnia-llama-linux-x64-v2
+          restore-keys: omnia-llama-linux-x64-v1
+      - run: |
+          if ! test -x /tmp/llama/build/bin/llama-completion; then
+            rm -rf /tmp/llama
+            git clone --depth 1 https://github.com/ggml-org/llama.cpp /tmp/llama
+            cmake -S /tmp/llama -B /tmp/llama/build -DLLAMA_CURL=OFF
+            cmake --build /tmp/llama/build --target llama-completion -j4
+          fi
+          test -x /tmp/llama/build/bin/llama-completion
+          mkdir -p out
+          curl -fL --retry 2 https://huggingface.co/Qwen/Qwen2.5-3B-Instruct-GGUF/resolve/main/qwen2.5-3b-instruct-q4_k_m.gguf -o /tmp/model.gguf
+          PYTHONPATH=omnia python - <<'PY'
+          import json
+          from pathlib import Path
+          from qwen_agent import Qwen,workspace_tools
+          from tool_agent import ToolAgent
+          a=ToolAgent(Qwen("/tmp/llama/build/bin/llama-completion","/tmp/model.gguf"),workspace_tools("out/work"),"out/mission.db",8)
+          try:
+              result=a.run("multi","Call double with value 21, write its result as text to result.txt, read that file, then return its content as final.",required_tools=["double","write","read"])
+              assert result.strip()=="42"
+              assert {"double","write","read"} <= {x.get("name") for x in a.memory.get("multi")}
+              assert Path("out/work/result.txt").read_text()=="42"
+          finally:
+              Path("out/history.json").write_text(json.dumps(a.memory.get("multi"),indent=2))
+              print(a.memory.get("multi"))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: agent-evidence
+          path: out/
