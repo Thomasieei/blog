@@ -1,0 +1,39 @@
+name: OMNIA phase 45
+on:
+  push:
+    branches: [omnia-capability-lab]
+    paths: ['.github/workflows/omnia-phase45.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  voice:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - run: |
+          python -m venv /tmp/tts
+          source /tmp/tts/bin/activate
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install pocket-tts
+          mkdir out
+          pip freeze > out/versions.txt
+          time pocket-tts generate --language french --voice estelle --text "Bonjour. OMNIA teste sa chaîne de production." --output-path out/french.wav
+          python -c 'import wave; w=wave.open("out/french.wav"); assert w.getnframes()>w.getframerate(); print(w.getframerate(),w.getnframes())'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: french-pocket
+          path: out/
+  animation:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: media-demo
+          run-id: 50145302034
+          github-token: ${{ github.token }}
+          path: out
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y blender
+          blender -b out/animation.blend --python-exit-code 1 --python-expr "import bpy; s=bpy.context.scene; o=bpy.data.objects['Cube']; s.frame_set(1); assert abs(o.location.x+1)<.01; s.frame_set(12); assert abs(o.location.x-1)<.01; s.frame_set(24); assert abs(o.location.x+1)<.01; print('ANIMATION_OK')"
