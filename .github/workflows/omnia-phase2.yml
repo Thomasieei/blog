@@ -1,0 +1,74 @@
+name: OMNIA phase 2
+on:
+  push:
+    branches: [omnia-capability-lab]
+    paths: ['.github/workflows/omnia-phase2.yml']
+permissions:
+  contents: read
+jobs:
+  python-tools:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {package: mem0ai, module: mem0}
+          - {package: browser-use, module: browser_use}
+          - {package: open-interpreter, module: interpreter}
+          - {package: mcp, module: mcp}
+          - {package: sweagent, module: sweagent}
+          - {package: openhands-ai, module: openhands}
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          python -m venv /tmp/omnia
+          source /tmp/omnia/bin/activate
+          pip install "${{ matrix.package }}"
+          python -c "import importlib; importlib.import_module('${{ matrix.module }}'); print('IMPORT_OK')"
+          pip check
+          pip freeze > versions.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: versions-${{ matrix.package }}
+          path: versions.txt
+          retention-days: 7
+  graphics:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y blender
+          blender -b --factory-startup --python-expr "import bpy; bpy.ops.mesh.primitive_cube_add(); print('BLENDER_OK')"
+  android-tools:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - run: |
+          java -version
+          adb version
+          sdkmanager --list_installed
+          npm install --prefix /tmp/omnia appium
+          /tmp/omnia/node_modules/.bin/appium --version
+  llama:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - run: |
+          git clone --depth 1 https://github.com/ggml-org/llama.cpp /tmp/llama
+          cmake -S /tmp/llama -B /tmp/llama/build -DGGML_NATIVE=OFF -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF -DLLAMA_BUILD_TOOLS=ON
+          cmake --build /tmp/llama/build --target llama-cli -j2
+          /tmp/llama/build/bin/llama-cli --version
+  sources:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - run: |
+          mkdir sources
+          for repo in godotengine/godot Comfy-Org/ComfyUI remotion-dev/remotion; do
+            git clone --depth 1 "https://github.com/$repo" "sources/${repo##*/}"
+          done
+          for dir in sources/*; do git -C "$dir" rev-parse HEAD; done
