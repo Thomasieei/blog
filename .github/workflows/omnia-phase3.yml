@@ -1,0 +1,45 @@
+name: OMNIA phase 3
+on:
+  push:
+    branches: [omnia-capability-lab]
+    paths: ['.github/workflows/omnia-phase3.yml']
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - run: |
+          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+          adb version
+          npm install --prefix /tmp/omnia appium
+          /tmp/omnia/node_modules/.bin/appium --version
+  openhands:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - run: |
+          git clone --depth 1 https://github.com/OpenHands/OpenHands /tmp/openhands
+          git -C /tmp/openhands rev-parse HEAD
+          docker pull docker.all-hands.dev/all-hands-ai/openhands:latest
+          docker image inspect docker.all-hands.dev/all-hands-ai/openhands:latest --format '{{.Id}}'
+  swe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          git clone --depth 1 https://github.com/SWE-agent/SWE-agent /tmp/swe
+          python -m venv /tmp/venv
+          source /tmp/venv/bin/activate
+          pip install /tmp/swe
+          python -c 'import sweagent; print("SWE_IMPORT_OK")'
+          pip check
