@@ -1,0 +1,28 @@
+name: OMNIA phase 49
+on:
+  push:
+    branches: [omnia-capability-lab]
+    paths: ['.github/workflows/omnia-phase49.yml']
+permissions:
+  contents: read
+jobs:
+  voice:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - run: |
+          python -m venv /tmp/tts
+          source /tmp/tts/bin/activate
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install 'pocket-tts==4.0.1' 'tokenizers==0.22.2'
+          pip check
+          python -c 'from tokenizers import Tokenizer; assert hasattr(Tokenizer,"get_vocab_size")'
+          mkdir out
+          pip freeze > out/versions.txt
+          time pocket-tts generate --language french --voice estelle --text "Au cœur du silence, une lumière prend vie." --output-path out/narration.wav
+          python -c 'import wave; w=wave.open("out/narration.wav"); assert w.getnframes()>w.getframerate(); print(w.getframerate(),w.getnframes())'
+          sha256sum out/narration.wav > out/sha256.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: narration-fixed
+          path: out/
