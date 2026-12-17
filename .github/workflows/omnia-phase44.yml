@@ -1,0 +1,26 @@
+name: OMNIA phase 44
+on:
+  push:
+    branches: [omnia-capability-lab]
+    paths: ['.github/workflows/omnia-phase44.yml']
+permissions:
+  contents: read
+jobs:
+  media:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y blender ffmpeg espeak-ng
+          curl -fL --retry 2 https://github.com/godotengine/godot/releases/download/4.4.1-stable/Godot_v4.4.1-stable_linux.x86_64.zip -o /tmp/godot.zip
+          unzip -q /tmp/godot.zip -d /tmp/godot
+          sudo install /tmp/godot/Godot_v4.4.1-stable_linux.x86_64 /usr/local/bin/godot
+          python omnia/media_demo.py out
+          ffprobe -v error -show_streams -show_format -of json out/demo.mp4 > out/probe.json
+          sha256sum out/animation.blend out/voice.wav out/demo.mp4 > out/sha256.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: media-demo
+          path: out/
