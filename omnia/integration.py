@@ -1,4 +1,4 @@
-import json, importlib, shutil, subprocess
+import json, importlib.util, shutil, subprocess
 from pathlib import Path
 from core import Memory, bridge, qa, execute
 
