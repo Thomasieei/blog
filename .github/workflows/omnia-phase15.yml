@@ -1,0 +1,49 @@
+name: OMNIA phase 15
+on:
+  push:
+    branches: [omnia-capability-lab]
+    paths: ['.github/workflows/omnia-phase15.yml']
+permissions:
+  contents: read
+jobs:
+  mission:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          mkdir -p out
+          PYTHONPATH=omnia python - <<'PY'
+          from qwen_agent import workspace_tools
+          t=workspace_tools("out/work")
+          t["write"]("test.txt","bonjour")
+          assert t["read"]("test.txt")=="bonjour"
+          try: t["read"]("../outside")
+          except ValueError: pass
+          else: raise AssertionError("escape")
+          print("WORKSPACE_OK")
+          PY
+          git clone --depth 1 https://github.com/ggml-org/llama.cpp /tmp/llama
+          cmake -S /tmp/llama -B /tmp/llama/build -DLLAMA_CURL=OFF
+          cmake --build /tmp/llama/build --target llama-completion -j4
+          curl -fL --retry 3 https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q4_k_m.gguf -o /tmp/model.gguf
+          PYTHONPATH=omnia python - <<'PY'
+          from qwen_agent import Qwen,workspace_tools
+          from tool_agent import ToolAgent
+          import json
+          from pathlib import Path
+          q=Qwen("/tmp/llama/build/bin/llama-completion","/tmp/model.gguf")
+          a=ToolAgent(q,workspace_tools("out/work"),"out/mission.db",4)
+          try:
+              answer=a.run("double-test",'Call double with value 21, then return the result as final.')
+              assert answer.strip()=="42"
+              assert any(x.get("name")=="double" and x.get("result")==42 for x in a.memory.get("double-test"))
+              print("REAL_AGENT_OK")
+          finally:
+              Path("out/history.json").write_text(json.dumps(a.memory.get("double-test"),indent=2))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: real-agent-evidence
+          path: out/
