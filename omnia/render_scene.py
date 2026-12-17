@@ -9,7 +9,7 @@ def material(name,color,metal=0):
     return m
 bpy.ops.mesh.primitive_plane_add(size=200)
 bpy.context.object.data.materials.append(material("Ground",(.06,.09,.13)))
-bpy.ops.mesh.primitive_uv_sphere_add(segments=64,ring_count=32,location=(0,0,1.2))
+bpy.ops.mesh.primitive_uv_sphere_add(segments=64,ring_count=32,location=(0,0,1))
 o=bpy.context.object;o.data.materials.append(material("Copper",(.7,.23,.08),.8))
 for p in o.data.polygons:p.use_smooth=True
 for loc,power,size in [((3,-4,6),1800,4),((-4,1,4),1200,3)]:
@@ -19,7 +19,7 @@ for loc,power,size in [((3,-4,6),1800,4),((-4,1,4),1200,3)]:
     l.rotation_euler=(Vector((0,0,1))-l.location).to_track_quat("-Z","Y").to_euler()
 bpy.ops.object.camera_add(location=(5,-7,4))
 c=bpy.context.object;c.rotation_euler=(Vector((0,0,1))-c.location).to_track_quat("-Z","Y").to_euler()
-s=bpy.context.scene;s.camera=c;s.render.engine="CYCLES";s.cycles.samples=24;s.cycles.use_denoising=False
+s=bpy.context.scene;s.camera=c;s.render.engine="CYCLES";s.cycles.samples=128;s.cycles.use_denoising=False
 s.render.resolution_x=640;s.render.resolution_y=480;s.render.resolution_percentage=100
 s.render.image_settings.file_format="PNG";s.render.filepath=str(out/"scene.png")
 bpy.ops.wm.save_as_mainfile(filepath=str(out/"scene.blend"))
