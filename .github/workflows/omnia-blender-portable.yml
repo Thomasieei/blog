@@ -1,0 +1,24 @@
+name: OMNIA portable Blender
+on:
+  push:
+    branches: [omnia-capability-lab]
+    paths: ['.github/workflows/omnia-blender-portable.yml']
+permissions:
+  contents: read
+jobs:
+  portable:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - run: |
+          curl -fL --retry 3 https://download.blender.org/release/Blender4.5/blender-4.5.3-linux-x64.tar.xz -o blender.tar.xz
+          tar -xf blender.tar.xz
+          ./blender-4.5.3-linux-x64/blender -b --factory-startup --python-expr "import bpy; assert bpy.data.objects.get('Cube'); print('BLENDER_OK', bpy.app.version_string)"
+          sha256sum blender.tar.xz > sha256.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: blender-portable-linux
+          path: |
+            blender.tar.xz
+            sha256.txt
+          compression-level: 0
