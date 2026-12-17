@@ -1,0 +1,26 @@
+name: OMNIA phase 6
+on:
+  push:
+    branches: [omnia-capability-lab]
+    paths: ['.github/workflows/omnia-phase6.yml']
+permissions:
+  contents: read
+jobs:
+  blender:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y blender
+          mkdir -p out
+          blender -b --factory-startup --python-exit-code 1 --python-expr "import bpy; s=bpy.context.scene; s.render.engine='CYCLES'; s.cycles.device='CPU'; s.cycles.use_denoising=False; s.cycles.samples=32; s.render.resolution_x=640; s.render.resolution_y=480; s.render.resolution_percentage=100; s.render.image_settings.file_format='PNG'; s.render.filepath='$PWD/out/smoke.png'; bpy.ops.wm.save_as_mainfile(filepath='$PWD/out/smoke.blend'); bpy.ops.render.render(write_still=True)"
+          test -s out/smoke.png
+          file out/smoke.png
+          sha256sum out/smoke.png out/smoke.blend > out/SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: blender-smoke-fixed
+          path: out/
+          retention-days: 7
