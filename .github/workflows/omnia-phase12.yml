@@ -1,0 +1,13 @@
+name: OMNIA phase 12
+on:
+  push:
+    branches: [omnia-capability-lab]
+    paths: ['omnia/**','.github/workflows/omnia-phase12.yml']
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: python -m unittest discover -s omnia -v
