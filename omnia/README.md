@@ -1,0 +1,2 @@
+# OMNIA infrastructure
+Phase 7, additive to phases 1–6. Python standard-library core: Bridge SHA-256 manifests, Memory SQLite, Agents deterministic parallel workers, QA integrity and failure propagation, Build Gradle adapter, Studio Blender adapter. No autonomous LLM or persistent cloud service is claimed. Existing phase workflows remain intact. Public repository: do not store secrets or private user data here. Android and Blender production smoke tests remain in phases 4 and 6. Run python -m unittest discover -s omnia -v.
