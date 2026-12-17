@@ -2,7 +2,7 @@ name: OMNIA fight
 on:
   push:
     branches: [omnia-capability-lab]
-    paths: ['.github/workflows/omnia-fight.yml']
+    paths: ['.github/workflows/omnia-fight.yml', 'omnia/fight.py']
 permissions:
   contents: read
   actions: read
