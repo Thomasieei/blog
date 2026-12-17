@@ -1,0 +1,63 @@
+name: OMNIA phase 10
+on:
+  push:
+    branches: [omnia-capability-lab]
+    paths: ['.github/workflows/omnia-phase10.yml']
+permissions:
+  contents: read
+jobs:
+  adapters:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          python -m venv /tmp/venv
+          source /tmp/venv/bin/activate
+          pip install langgraph qdrant-client playwright mcp
+          playwright install --with-deps chromium
+          mkdir -p out
+          PYTHONPATH=omnia python - <<'PY'
+          from functional import graph_transform, vector_search, browser_test
+          from pathlib import Path
+          assert graph_transform(21)==42
+          assert vector_search("out/vectors",[(1,[1.,0.],"memory")],[1.,0.])==["memory"]
+          assert vector_search("out/vectors",[],[1.,0.])==["memory"]
+          assert browser_test('<button onclick="this.textContent=42">go</button>',"button","out/browser.png")=="42"
+          print("ADAPTERS_OK")
+          PY
+          PYTHONPATH=omnia python -m unittest discover -s omnia -v
+      - uses: actions/upload-artifact@v4
+        with:
+          name: omnia-adapter-evidence
+          path: out/
+  mcp:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          python -m venv /tmp/venv
+          source /tmp/venv/bin/activate
+          pip install mcp
+          cat >/tmp/server.py <<'PY'
+          from mcp.server.fastmcp import FastMCP
+          m=FastMCP("omnia")
+          @m.tool()
+          def double(value:int)->int:
+              return value*2
+          m.run()
+          PY
+          python - <<'PY'
+          import asyncio,sys
+          from mcp import ClientSession,StdioServerParameters
+          from mcp.client.stdio import stdio_client
+          async def main():
+              async with stdio_client(StdioServerParameters(command=sys.executable,args=["/tmp/server.py"])) as (r,w):
+                  async with ClientSession(r,w) as s:
+                      await s.initialize()
+                      assert any(t.name=="double" for t in (await s.list_tools()).tools)
+                      result=await s.call_tool("double",{"value":21})
+                      assert not result.isError and result.content[0].text=="42"
+                      print("MCP_ROUNDTRIP_OK")
+          asyncio.run(main())
+          PY
