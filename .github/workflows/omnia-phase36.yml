@@ -27,9 +27,7 @@ jobs:
       - run: |
           pip install playwright
           playwright install --with-deps chromium
-          cd out
-          sha256sum -c sha256.txt
-          cd ..
+          sha256sum -c out/sha256.txt
           python omnia/production_chain.py out
       - uses: actions/upload-artifact@v4
         with:
