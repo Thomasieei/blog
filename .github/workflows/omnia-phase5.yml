@@ -1,0 +1,51 @@
+name: OMNIA phase 5
+on:
+  push:
+    branches: [omnia-capability-lab]
+    paths: ['.github/workflows/omnia-phase5.yml']
+permissions:
+  contents: read
+jobs:
+  swe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          git clone --depth 1 https://github.com/SWE-agent/SWE-agent /tmp/swe
+          cd /tmp/swe
+          python -m venv /tmp/venv
+          source /tmp/venv/bin/activate
+          pip install -e .
+          python -c 'import sweagent; print("SWE_IMPORT_OK")'
+          pip check
+  comfy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          git clone --depth 1 https://github.com/Comfy-Org/ComfyUI /tmp/comfy
+          cd /tmp/comfy
+          python -m venv /tmp/venv
+          source /tmp/venv/bin/activate
+          pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cpu
+          pip install -r requirements.txt
+          python main.py --cpu --help
+  remotion:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          mkdir -p /tmp/remotion
+          cd /tmp/remotion
+          npm init -y
+          npm install remotion @remotion/cli react react-dom
+          npx remotion --help
