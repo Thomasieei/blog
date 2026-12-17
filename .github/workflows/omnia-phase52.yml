@@ -1,0 +1,25 @@
+name: OMNIA phase 52
+on:
+  push:
+    branches: [omnia-capability-lab]
+    paths: ['.github/workflows/omnia-phase52.yml']
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          python -m venv /tmp/tts
+          source /tmp/tts/bin/activate
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install 'pocket-tts==4.0.1' 'tokenizers==0.22.2'
+          pip check
+          OMP_NUM_THREADS=2 MKL_NUM_THREADS=2 python omnia/voice_persistent.py out
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: voice-benchmark-52
+          path: out/
