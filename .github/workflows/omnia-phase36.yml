@@ -1,0 +1,37 @@
+name: OMNIA phase 36
+on:
+  push:
+    branches: [omnia-capability-lab]
+    paths: ['.github/workflows/omnia-phase36.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  integration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: scene-128
+          run-id: 50142741477
+          github-token: ${{ github.token }}
+          path: out
+      - uses: actions/download-artifact@v4
+        with:
+          name: omnia-launchable-apk
+          run-id: 50142234825
+          github-token: ${{ github.token }}
+          path: out
+      - run: |
+          pip install playwright
+          playwright install --with-deps chromium
+          cd out
+          sha256sum -c sha256.txt
+          cd ..
+          python omnia/production_chain.py out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: integrated-production
+          path: out/
