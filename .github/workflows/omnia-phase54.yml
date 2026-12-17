@@ -1,0 +1,50 @@
+name: OMNIA phase 54
+on:
+  push:
+    branches: [omnia-capability-lab]
+    paths: ['.github/workflows/omnia-phase54.yml']
+permissions:
+  contents: read
+jobs:
+  cache:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          python -m venv /tmp/tts
+          source /tmp/tts/bin/activate
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install 'pocket-tts==4.0.1' 'tokenizers==0.22.2'
+          PYTHONPATH=omnia python - <<'PY'
+          import time,json,hashlib
+          import numpy as np
+          from scipy.io.wavfile import read,write
+          from voice_persistent import VoiceEngine
+          from voice_cache import VoiceCache
+          class PCM:
+           def __init__(self):self.engine=VoiceEngine();self.calls=0
+           def generate(self,text,path,voice):
+            self.calls+=1
+            self.engine.generate(text,path,voice)
+            rate,a=read(path)
+            if a.dtype.kind=='f':write(path,rate,(np.clip(a,-1,1)*32767).astype(np.int16))
+          e=PCM();c=VoiceCache('out',e,'pocket-4.0.1-fr-pcm16')
+          t=time.perf_counter();p,hit=c.get('Attention, derrière toi !');cold=time.perf_counter()-t
+          assert not hit
+          digest=hashlib.sha256(p.read_bytes()).hexdigest()
+          t=time.perf_counter()
+          for _ in range(20):assert c.get('Attention, derrière toi !')[1]
+          warm=time.perf_counter()-t
+          assert e.calls==1 and hashlib.sha256(p.read_bytes()).hexdigest()==digest
+          assert VoiceCache('out',e,c.version).get('Attention, derrière toi !')[1]
+          p.write_bytes(b'bad')
+          assert not c.get('Attention, derrière toi !')[1] and e.calls==2
+          assert not c.get('Attention, derrière toi !','marius')[1] and e.calls==3
+          open('out/benchmark.json','w').write(json.dumps(dict(cold=cold,twenty_hits=warm,calls=e.calls)))
+          print(cold,warm)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: voice-cache-54
+          path: out/
