@@ -2,11 +2,13 @@ import json
 from core import Memory
 
 class ToolAgent:
-    def __init__(self,model,tools,path,max_steps=8):
+    def __init__(self,model,tools,path,max_steps=8,repeatable_tools=()):
         self.model=model
         self.tools=dict(tools)
         self.memory=Memory(path)
         self.max_steps=max_steps
+        self.repeatable_tools=frozenset(repeatable_tools)
+        if not self.repeatable_tools <= self.tools.keys(): raise ValueError('unknown repeatable tool')
     def run(self,mission,goal):
         history=self.memory.get(mission) or []
         if history and history[-1].get("kind")=="final":
@@ -25,7 +27,7 @@ class ToolAgent:
                 args=action.get("args",{})
                 if name not in self.tools or not isinstance(args,dict): raise ValueError("tool not allowed or invalid arguments")
                 previous=next((x for x in reversed(history) if x.get("kind")=="tool" and x.get("name")==name and x.get("args")==args),None)
-                if previous is not None:
+                if previous is not None and name not in self.repeatable_tools:
                     raise ValueError("Repeated identical tool call; use the existing result or finish")
                 result=self.tools[name](**args)
                 json.dumps(result)
