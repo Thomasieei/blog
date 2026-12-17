@@ -2,6 +2,9 @@ import tempfile, unittest
 from pathlib import Path
 from integration import Missions, production, TOOLS, local_agent
 class Integration(unittest.TestCase):
+    def test_probe_fresh_process(self):
+        import subprocess, sys
+        subprocess.run([sys.executable,"-S","-c","from integration import probe; assert probe('LangGraph') is False"],cwd=str(Path(__file__).parent),check=True)
     def test_registry(self): self.assertEqual(len(TOOLS),17)
     def test_resume(self):
         with tempfile.TemporaryDirectory() as d:
