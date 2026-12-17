@@ -1,0 +1,36 @@
+name: OMNIA phase 8
+on:
+  push:
+    branches: [omnia-capability-lab]
+    paths: ['.github/workflows/omnia-phase8.yml']
+permissions:
+  contents: read
+jobs:
+  integration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest discover -s omnia -v
+      - run: |
+          pip install playwright langgraph qdrant-client
+          playwright install --with-deps chromium
+          PYTHONPATH=omnia python -c 'from integration import probe; assert all(probe(x) for x in ["Playwright","Chromium","LangGraph","Qdrant"])'
+          PYTHONPATH=omnia python -c 'from integration import Missions; Missions("state.db").run("smoke",[("step",lambda:42)])'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: omnia-checkpoint
+          path: state.db
+  resume:
+    needs: integration
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: omnia-checkpoint
+      - run: |
+          PYTHONPATH=omnia python -c 'from integration import Missions; m=Missions("state.db"); m.run("smoke",[("step",lambda:1/0)]); print("CROSS_RUNNER_RESUME_OK")'
