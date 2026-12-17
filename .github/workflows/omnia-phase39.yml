@@ -1,0 +1,30 @@
+name: OMNIA phase 39
+on:
+  push:
+    branches: [omnia-capability-lab]
+    paths: ['.github/workflows/omnia-phase39.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  resume:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: integrated-production
+          run-id: 50143803080
+          github-token: ${{ github.token }}
+          path: source
+      - run: |
+          pip install playwright
+          playwright install --with-deps chromium
+          python omnia/resumable_production.py source output | tee metrics.jsonl
+      - uses: actions/upload-artifact@v4
+        with:
+          name: resume-evidence
+          path: |
+            output/
+            metrics.jsonl
