@@ -1,0 +1,24 @@
+name: OMNIA phase 33
+on:
+  push:
+    branches: [omnia-capability-lab]
+    paths: ['.github/workflows/omnia-phase33.yml']
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y blender
+          blender -b --python-exit-code 1 --python omnia/render_scene.py -- out
+          test -s out/scene.blend
+          python -c "import struct; p=open('out/scene.png','rb').read(24); assert p[:8]==bytes.fromhex('89504e470d0a1a0a'); assert struct.unpack('>II',p[16:24])==(640,480)"
+          sha256sum out/scene.png out/scene.blend
+      - uses: actions/upload-artifact@v4
+        with:
+          name: scene-128
+          path: out/
