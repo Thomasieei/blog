@@ -1,0 +1,22 @@
+name: OMNIA phase 7
+on:
+  push:
+    branches: [omnia-capability-lab]
+    paths: ['omnia/**', '.github/workflows/omnia-phase7.yml']
+permissions:
+  contents: read
+jobs:
+  core:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest discover -s omnia -v
+      - uses: actions/upload-artifact@v4
+        with:
+          name: omnia-core
+          path: omnia/
+          retention-days: 7
